@@ -1,13 +1,9 @@
 #!/usr/bin/python3
-import html
 import json
 import os
 import sys
-import getopt
-import re
 import markovify
-from ananas import PineappleBot, hourly, schedule, reply, html_strip_tags, daily, interval
-from mastodon import Mastodon
+from ananas import PineappleBot, hourly, reply, html_strip_tags, daily, interval
 
 def parse_bool(value, default):
   if isinstance(value, bool):
@@ -59,7 +55,7 @@ class ebooksBot(PineappleBot):
       print('Initial scrape failed: {}'.format(e))
 
   # scrapes the accounts the bot is following to build corpus
-  @daily(hour=2, minute=15)
+  @daily(hour=2, minute=48)
   def scrape(self):
     me = self.mastodon.account_verify_credentials()
     following = self.mastodon.fetch_remaining(self.mastodon.account_following(me['id']))
@@ -75,10 +71,10 @@ class ebooksBot(PineappleBot):
     for acc in following:
       id = str(acc['id'])
       try:
-        since_id = self.scrape_id(id, since=acctjson[id])
-      except:
-        since_id = self.scrape_id(id)
-      acctjson[id] = since_id
+        acctjson[id] = self.scrape_id(id, since=acctjson.get(id))
+      except Exception as e:
+        # keep the old pointer so the next run retries this account
+        print('Scraping {} failed: {}'.format(id, e))
 
     with open(acctfile, 'w') as f:
       json.dump(acctjson, f)
@@ -87,12 +83,17 @@ class ebooksBot(PineappleBot):
     combined_model = None
     for (dirpath, _, filenames) in os.walk(self.corpus_dir_name):
       for filename in filenames:
-        with open(os.path.join(dirpath, filename)) as f:
-          model = markovify.NewlineText(f, retain_original=False)
-          if combined_model:
-            combined_model = markovify.combine(models=[combined_model, model])
-          else:
-            combined_model = model
+        try:
+          with open(os.path.join(dirpath, filename)) as f:
+            model = markovify.NewlineText(f, retain_original=False)
+        except Exception as e:
+          # e.g. an empty corpus file (all messages filtered out)
+          print('Skipping corpus file {}: {!r}'.format(filename, e))
+          continue
+        if combined_model:
+          combined_model = markovify.combine(models=[combined_model, model])
+        else:
+          combined_model = model
     if combined_model is None:
       print('Corpus is empty; no model written. Follow accounts with public messages first')
       return
@@ -102,16 +103,21 @@ class ebooksBot(PineappleBot):
   def scrape_id(self, id, since=None):
     # excluding replies was a personal choice. i haven't made an easy setting for this yet
     messages = self.mastodon.account_statuses(id, since_id=since, exclude_replies=self.exclude_replies)
-    # if this fails, there are no new messages and we just return old pointer
-    try:
-      new_since_id = messages[0]['id']
-    except:
+    # no new messages: keep the old pointer
+    if not messages:
       return since
+    new_since_id = messages[0]['id']
     bufferfile = 'buffer.txt'
     corpusfile = '{}/{}.txt'.format(self.corpus_dir_name, id)
     i = 0
     with open(bufferfile, 'w') as output:
       while messages != None and len(messages) > 0:
+        # never page back past the last scraped message
+        reached_old = False
+        if since is not None:
+          fresh = [x for x in messages if int(x['id']) > int(since)]
+          reached_old = len(fresh) < len(messages)
+          messages = fresh
         # writes current amount of scraped messages without breaking line
         i = i + len(messages)
         sys.stdout.write('\r%d' % i)
@@ -119,6 +125,8 @@ class ebooksBot(PineappleBot):
         filtered_messages = list(filter(lambda x: x['spoiler_text'] == "" and x['reblog'] is None and x['visibility'] in ["public", "unlisted"], messages))
         for message in filtered_messages:
           output.write(html_strip_tags(message['content'], True, chr(31))+'\n')
+        if reached_old:
+          break
         messages = self.mastodon.fetch_next(messages)
       # buffer is appended to the top of old corpus
       if os.path.exists(corpusfile):
@@ -150,8 +158,13 @@ class ebooksBot(PineappleBot):
     return None
 
   # perform a generated message to mastodon
-  @hourly(minute=0)
-  @hourly(minute=30)
+  @daily(hour=0, minute=12)
+  @daily(hour=4, minute=15)
+  @daily(hour=8, minute=56)
+  @daily(hour=13, minute=37)
+  @daily(hour=16, minute=02)
+  @daily(hour=20, minute=15)
+  @daily(hour=22, minute=23)
   def message(self):
     msg = self.generate(500)
     if not msg:
@@ -172,13 +185,14 @@ class ebooksBot(PineappleBot):
       if not rsp:
         print('Could not generate a reply')
         return
+      rsp = rsp.replace("@","@\\")
       tgt = user["acct"]
       irt = mention["id"]
       vis = mention["visibility"]
       print("Received message from {}: {}".format(tgt, msg.replace(chr(31), "\n")))
       if (tgt not in self.recent_replies.keys() or
           self.recent_replies[tgt] < self.max_replies or
-          self.max_replies == 6):
+          self.max_replies == -1):
         print("Responding with {} visibility: {}".format(vis, rsp))
         final_rsp = "@{} {}".format(tgt, rsp)
         final_rsp = final_rsp[:500]
