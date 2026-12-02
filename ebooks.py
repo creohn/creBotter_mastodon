@@ -162,7 +162,7 @@ class ebooksBot(PineappleBot):
   @daily(hour=4, minute=15)
   @daily(hour=8, minute=56)
   @daily(hour=13, minute=37)
-  @daily(hour=16, minute=02)
+  @daily(hour=16, minute=2)
   @daily(hour=20, minute=15)
   @daily(hour=22, minute=23)
   def message(self):
