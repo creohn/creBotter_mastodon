@@ -4,19 +4,18 @@ Based on [Maple](https://computerfairi.es/@squirrel)’s [mastodon-ebooks.py](ht
 
 This simply takes Maple’s work & adapts it for the ananas framework, allowing you to skip the cron jobs & manual posting.
 
-Usage:
-
+How-to:
 1. In the directory where ananas-ebooks is installed, run `pip3 install -r requirements.txt` to make sure you have all the requirements for the bot.
 2. Create a Mastodon account to be the ebooks bot.
 3. In Mastodon, use your bot account to follow each account you want to scrape to create your bot. **DO NOT** follow any accounts you don’t want to scrape.
-4. In Mastodon, under Preferences > Development, create a new app for the bot. You can just call it “Ebooks” & leave “Application Website” blank. Do not change the Redirect URI. Under “Scopes”, select `read` & `write` (nothing else is needed).
+4. In Mastodon, under Account > Settings > Development, create a new app for the bot. You can call it whatever you like. No need for an “Application Website”, so you can leave it blank if you don’t have one. Do not change the Redirect URI. Under “Scopes”, select `read` & `write` (nothing else is needed).
 5. On the next screen, click on the name you gave your bot (“Ebooks” or something else). You’ll get a client key, client secret & access token.
-    (Alternately, you can use a script [like this](https://gist.github.com/Lana-chan/b0d937968d22eca6dcd79a0524449f1d) to generate user secrets to be used by the ebooks script.)
-6. Copy `config.example.cfg` to `config.cfg` (it is listed in `.gitignore`, so your credentials are never committed) & open it. Make the following changes:
-    1. Change `domain` to whatever your bot’s instance is.
+6. Duplicate `config.cfg` & rename it to `config.example.cfg` (`config.cfg` is listed in `.gitignore`, so your credentials are never committed)
+    Open `config.cfg` on your local machine & make the following changes:
+    1. Change `domain` to whatever your bot’s instance is, including the scheme (for example `https://mastodon.social`).
     2. Paste your client key after `client_id`, your client secret after `client_secret` & your access token after `access_token`.
     3. By default, your bot will not scrape messages that are replies to other users. Set `exclude_replies = False` if you want your bot to scrape replies in addition to “raw” messages.
-7. You’re done! In the directory of the bot (the corpus & model files are stored relative to it), type `ananas config.cfg` into your command line & watch your bot spring into action. It will start by scraping each account you’ve followed, then post a message once each hour & look for replies so it can reply.
+7. You’re done! In the directory of the bot (the corpus & model files are stored relative to it), type `ananas config.cfg` into your command line & watch your bot spring into action. It will start by scraping each account you’ve followed, then post a message at the times set in `ebooks.py` (see below) & look for replies so it can reply.
 
 If you want to manually re-scrape messages from your followed accounts, just stop the bot (with Ctrl-C) & start it again; it will check for new messages every time it starts up. Otherwise, your bot will automatically re-scrape the accounts it follows every 24 hours.
 
@@ -46,19 +45,33 @@ If you’ve already scraped some accounts & want to keep that data, copy over `a
 
 ## This has been running for a long time & I’ve posted a lot since then. How do I get my new messages into the corpus?
 
-The bot automatically scrapes new messages from its followed accounts once a day at 2:15 AM (to minimize collision with other tasks).
+The bot automatically scrapes new messages from its followed accounts once a day at 2:48 AM (to minimize collision with other tasks). Mastodon allows 300 requests per 5 minutes & the bot fetches 40 messages per request, so a very large account can make the first scrape pause (see the next question).
+
+## The first scrape stops at a number (for example 6020). Is the bot stuck?
+
+No. When the limit of 300 requests per 5 minutes is reached, the bot prints “Rate limit reached; waiting about N s for the reset ...” & continues by itself. With 40 messages per request, one 5-minute window covers about 12,000 messages; larger accounts need a further pause. Do not stop the bot with Ctrl-C in the meantime: the messages of an account are only saved once its scrape is complete.
 
 ## What if I want my bot to post at a different time?
 
 I’d love to be able to include this in the `config.cfg` file, but for various technical reasons it’s not possible right now. Instead, you’ll have to actually open up `ebooks.py`.
 
-In `ebooks.py`, go to line `153`. You’ll see this:
+In `ebooks.py`, go to line `174`. You’ll see this:
 
-    @hourly(minute=0)
+    @daily(hour=0, minute=12)
+    @daily(hour=4, minute=15)
+    @daily(hour=8, minute=56)
+    @daily(hour=13, minute=37)
+    @daily(hour=16, minute=2)
+    @daily(hour=20, minute=15)
+    @daily(hour=22, minute=23)
+    def message(self):
+      ...
 
-If you want your bot to post once an hour, but not **on** the hour, change the value of `minute`. For example, if you want your bot to post at 12:15, 1:15, 2:15, etc., change it to `minute=15`.
+By default, your bot posts seven times a day, at 00:12, 04:15, 08:56, 13:37, 16:02, 20:15 & 22:23. Note how that uses 24-hour time. Change `hour` & `minute` to move a time, delete a line to post less often, or add another line to post more often.
 
-If you want your bot to post **more** than once an hour, just add another line. For example:
+Write the numbers without a leading zero (`minute=2`, not `minute=02`); Python rejects the latter with a `SyntaxError`, & the bot will not start.
+
+If you want your bot to post once an hour instead, replace the lines with `@hourly`. For example:
 
     @hourly(minute=12)
     @hourly(minute=42)
@@ -66,19 +79,6 @@ If you want your bot to post **more** than once an hour, just add another line. 
       ...
 
 will post every half-hour, at XX:12 & at XX:42.
-
-If you want your bot to post **less** than once an hour, change `@hourly` to `@daily`. By default, this will make it post once a day, but like `@hourly`, you can stack them up. To post every four hours, you might do:
-
-    @daily(hour=0, minute=15)
-    @daily(hour=4, minute=15)
-    @daily(hour=8, minute=15)
-    @daily(hour=12, minute=15)
-    @daily(hour=16, minute=15)
-    @daily(hour=20, minute=15)
-    def message(self):
-      ...
-
-Note how that uses 24-hour time.
 
 You can see more details at the [ananas repo](https://github.com/chr-1x/ananas).
 
