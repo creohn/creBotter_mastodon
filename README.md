@@ -26,8 +26,8 @@ If you want to manually re-scrape toots from your followed accounts, just stop t
 * `exclude_replies`: If this is True, when your bot is scraping the accounts it follows, it will ignore all toots that are replies to someone else. (This *does not* affect toots where the target user is *starting* a conversation - just where they're replying to someone.) **Default: True.**
 * `reply_to_mentions`: If this is True, your bot will reply with an auto-generated toot when someone mentions it. **Default: True.**
 * `max_replies`: Limits the number of times your bot will reply to a given person within a 5-minute period. Among other things, this prevents pairs of bots from accidentally getting caught in a loop. You can set this to `-1` to have your bot ignore this feature and keep replying no matter what. **Default: 3.**
-* `visibility`: This affects the default visibility setting for your bot. **Default: unlisted.** The options are:
-  * `public`: Your bot's toots will show up to everyone and will be posted on the public timelines. 
+* `visibility`: This affects the default visibility setting for your bot. **Default: public.** The options are:
+  * `public`: Your bot's toots will show up to everyone and will be posted on the public timelines.
   * `unlisted`: Your bot's toots will show up to everyone but will *not* be posted on the public timelines.
   * `private`: Your bot's toots will only be visible to people who follow your bot.
   * `direct`: Your bot's toots will only be visible to your bot. (This is not recommended!)

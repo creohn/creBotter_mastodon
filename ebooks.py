@@ -51,7 +51,7 @@ class ebooksBot(PineappleBot):
     try:
       self.max_replies = int(self.config.max_replies)
     except:
-      self.max_replies = 3
+      self.max_replies = 6
     self.recent_replies = {}
     try:
       self.scrape()
@@ -178,7 +178,7 @@ class ebooksBot(PineappleBot):
       print("Received message from {}: {}".format(tgt, msg.replace(chr(31), "\n")))
       if (tgt not in self.recent_replies.keys() or
           self.recent_replies[tgt] < self.max_replies or
-          self.max_replies == -1):
+          self.max_replies == 6):
         print("Responding with {} visibility: {}".format(vis, rsp))
         final_rsp = "@{} {}".format(tgt, rsp)
         final_rsp = final_rsp[:500]
