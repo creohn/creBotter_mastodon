@@ -2,6 +2,7 @@
 import json
 import os
 import sys
+import time
 import markovify
 from ananas import PineappleBot, hourly, reply, html_strip_tags, daily, interval
 
@@ -100,9 +101,20 @@ class ebooksBot(PineappleBot):
     with open(self.model_name,'w') as f:
       f.write(combined_model.to_json())
 
+  # Mastodon allows 300 requests per 5 minutes; Mastodon.py then sleeps silently.
+  # Say so, so a long scrape does not look like a hang.
+  def notice_rate_limit(self):
+    remaining = getattr(self.mastodon, 'ratelimit_remaining', None)
+    reset = getattr(self.mastodon, 'ratelimit_reset', None)
+    if remaining is not None and remaining <= 0 and reset:
+      seconds = int(reset - time.time())
+      if seconds > 0:
+        sys.stdout.write('\nRate limit reached; waiting about {} s for the reset ...\n'.format(seconds))
+        sys.stdout.flush()
+
   def scrape_id(self, id, since=None):
     # excluding replies was a personal choice. i haven't made an easy setting for this yet
-    messages = self.mastodon.account_statuses(id, since_id=since, exclude_replies=self.exclude_replies)
+    messages = self.mastodon.account_statuses(id, since_id=since, exclude_replies=self.exclude_replies, limit=40)
     # no new messages: keep the old pointer
     if not messages:
       return since
@@ -127,6 +139,7 @@ class ebooksBot(PineappleBot):
           output.write(html_strip_tags(message['content'], True, chr(31))+'\n')
         if reached_old:
           break
+        self.notice_rate_limit()
         messages = self.mastodon.fetch_next(messages)
       # buffer is appended to the top of old corpus
       if os.path.exists(corpusfile):
