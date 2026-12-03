@@ -6,6 +6,9 @@ import time
 import markovify
 from ananas import PineappleBot, hourly, reply, html_strip_tags, daily, interval
 
+# a zero width space after the @ keeps a mention from pinging anyone
+ZWSP = "\u200b"
+
 def parse_bool(value, default):
   if isinstance(value, bool):
     return value
@@ -183,7 +186,7 @@ class ebooksBot(PineappleBot):
     if not msg:
       print('Could not generate a message')
       return
-    msg = msg.replace("@","@\\")
+    msg = msg.replace("@","@" + ZWSP)
     msg = msg[:500]
     self.mastodon.status_post(msg,
                               visibility = self.visibility)
@@ -198,7 +201,7 @@ class ebooksBot(PineappleBot):
       if not rsp:
         print('Could not generate a reply')
         return
-      rsp = rsp.replace("@","@\\")
+      rsp = rsp.replace("@","@" + ZWSP)
       tgt = user["acct"]
       irt = mention["id"]
       vis = mention["visibility"]
