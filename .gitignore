@@ -2,6 +2,15 @@
 config.cfg
 .DS_Store
 
+# Bot data (generated)
+accts.json
+buffer.txt
+model.json
+corpus/
+*-accts.json
+*-model.json
+*-corpus/
+
 # Byte-compiled / optimized / DLL files
 __pycache__/
 *.py[cod]

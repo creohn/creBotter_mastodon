@@ -15,7 +15,9 @@ How-to:
     1. Change `domain` to whatever your bot’s instance is, including the scheme (for example `https://mastodon.social`).
     2. Paste your client key after `client_id`, your client secret after `client_secret` & your access token after `access_token`.
     3. By default, your bot will not scrape messages that are replies to other users. Set `exclude_replies = False` if you want your bot to scrape replies in addition to “raw” messages.
-7. You’re done! In the directory of the bot (the corpus & model files are stored relative to it), type `ananas config.cfg` into your command line & watch your bot spring into action. It will start by scraping each account you’ve followed, then post a message at the times set in `ebooks.py` (see below) & look for replies so it can reply.
+7. You’re done! In the directory of the bot (the corpus & model files are stored relative to it),
+   type **`ananas config.cfg`** into your command line
+   & watch your bot spring into action. It will start by scraping each account you’ve followed, then post a message at the times set in `ebooks.py` (see below) & look for replies so it can reply.
 
 If you want to manually re-scrape messages from your followed accounts, just stop the bot (with Ctrl-C) & start it again; it will check for new messages every time it starts up. Otherwise, your bot will automatically re-scrape the accounts it follows every 24 hours.
 
@@ -84,7 +86,7 @@ You can see more details at the [ananas repo](https://github.com/chr-1x/ananas).
 
 ## Can my bot ping people whose @names appear in the scraped messages?
 
-No. Before posting, the bot inserts a zero width space (U+200B) behind every `@` in its messages & replies. A name such as `@anna` then looks like normal text, but Mastodon no longer treats it as a mention, so nobody gets a notification. The only real mention is the one at the start of a reply, addressed to the person who wrote to the bot. 
+No. Before posting, the bot inserts a zero width space (U+200B) behind every `@` in its messages & replies. A name such as `@anna` then looks like normal text, but Mastodon no longer treats it as a mention, so nobody gets a notification. The only real mention is the one at the start of a reply, addressed to the person who wrote to the bot.
 The character is invisible. If you copy a name out of a bot message & use it elsewhere, remove it first (a handle with the hidden character in it will not resolve to the account).
 
 ## I don’t want my bot to reply to people, I just want it to post.

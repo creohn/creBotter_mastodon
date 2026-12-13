@@ -117,22 +117,23 @@ class ebooksBot(PineappleBot):
 
   def scrape_id(self, id, since=None):
     # excluding replies was a personal choice. i haven't made an easy setting for this yet
-    messages = self.mastodon.account_statuses(id, since_id=since, exclude_replies=self.exclude_replies, limit=40)
+    # page keeps the pagination info Mastodon.py needs for fetch_next; never replace it with a plain list
+    page = self.mastodon.account_statuses(id, since_id=since, exclude_replies=self.exclude_replies, limit=40)
     # no new messages: keep the old pointer
-    if not messages:
+    if not page:
       return since
-    new_since_id = messages[0]['id']
+    new_since_id = page[0]['id']
     bufferfile = 'buffer.txt'
     corpusfile = '{}/{}.txt'.format(self.corpus_dir_name, id)
     i = 0
     with open(bufferfile, 'w') as output:
-      while messages != None and len(messages) > 0:
+      while page != None and len(page) > 0:
+        messages = page
         # never page back past the last scraped message
         reached_old = False
         if since is not None:
-          fresh = [x for x in messages if int(x['id']) > int(since)]
-          reached_old = len(fresh) < len(messages)
-          messages = fresh
+          messages = [x for x in page if int(x['id']) > int(since)]
+          reached_old = len(messages) < len(page)
         # writes current amount of scraped messages without breaking line
         i = i + len(messages)
         sys.stdout.write('\r%d' % i)
@@ -143,7 +144,7 @@ class ebooksBot(PineappleBot):
         if reached_old:
           break
         self.notice_rate_limit()
-        messages = self.mastodon.fetch_next(messages)
+        page = self.mastodon.fetch_next(page)
       # buffer is appended to the top of old corpus
       if os.path.exists(corpusfile):
         with open(corpusfile,'r') as old_corpus:
